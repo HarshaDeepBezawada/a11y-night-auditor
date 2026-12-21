@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Iterable
+from typing import Any
 
 from .models import ACTIVE_PHASES, Finding, RiskLevel, TaskRecord, TaskStatus
 from .runlog import utc_now_iso
@@ -55,29 +56,52 @@ CREATE TABLE IF NOT EXISTS snapshots (
 """
 
 
-def _row_to_task(row: sqlite3.Row) -> TaskRecord:
+_ALLOWED_DB_SUFFIXES = frozenset({".sqlite3", ".sqlite", ".db"})
+
+
+def _dict_row_factory(
+    cursor: sqlite3.Cursor, values: tuple[Any, ...]
+) -> dict[str, Any]:
+    """Build a plain dict row so callers avoid sqlite3.Row indexing quirks."""
+    return {desc[0]: val for desc, val in zip(cursor.description or (), values)}
+
+
+def _validate_db_path(db_path: Path) -> Path:
+    """Reject URI-like strings, null bytes, and unexpected file extensions."""
+    raw = str(db_path)
+    if "\x00" in raw or "?" in raw or "#" in raw or raw.lower().startswith("file:"):
+        raise ValueError(f"Unsafe SQLite database path: {raw}")
+    resolved = db_path.expanduser().resolve()
+    if resolved.suffix.lower() not in _ALLOWED_DB_SUFFIXES:
+        raise ValueError(
+            f"Database path must end with one of {sorted(_ALLOWED_DB_SUFFIXES)}."
+        )
+    return resolved
+
+
+def _row_to_task(row: Mapping[str, Any]) -> TaskRecord:
     return TaskRecord(
-        id=row["id"],
-        fingerprint=row["fingerprint"],
-        rule_id=row["rule_id"],
-        source=row["source"],
-        file_path=row["file_path"],
-        line=row["line"],
-        severity=row["severity"],
-        risk=RiskLevel(row["risk"]),
-        message=row["message"],
-        suggestion=row["suggestion"],
+        id=str(row["id"]),
+        fingerprint=str(row["fingerprint"]),
+        rule_id=str(row["rule_id"]),
+        source=str(row["source"]),
+        file_path=str(row["file_path"]),
+        line=int(row["line"]),
+        severity=str(row["severity"]),
+        risk=RiskLevel(str(row["risk"])),
+        message=str(row["message"]),
+        suggestion=str(row["suggestion"]),
         auto_fixable=bool(row["auto_fixable"]),
-        wcag_ref=row["wcag_ref"],
-        status=TaskStatus(row["status"]),
-        attempts=row["attempts"],
-        branch_name=row["branch_name"],
-        last_error=row["last_error"],
-        resolved_by=row["resolved_by"],
-        before_count=row["before_count"],
-        after_count=row["after_count"],
-        created_at=row["created_at"],
-        updated_at=row["updated_at"],
+        wcag_ref=str(row["wcag_ref"]),
+        status=TaskStatus(str(row["status"])),
+        attempts=int(row["attempts"]),
+        branch_name=str(row["branch_name"]),
+        last_error=str(row["last_error"]),
+        resolved_by=str(row["resolved_by"]),
+        before_count=int(row["before_count"]),
+        after_count=int(row["after_count"]),
+        created_at=str(row["created_at"]),
+        updated_at=str(row["updated_at"]),
     )
 
 
@@ -85,10 +109,10 @@ class StateStore:
     """Atomic SQLite-backed task ledger with WAL durability."""
 
     def __init__(self, db_path: Path) -> None:
-        self.db_path = db_path
+        self.db_path = _validate_db_path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path), timeout=30.0)
-        self._conn.row_factory = sqlite3.Row
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0)
+        self._conn.row_factory = _dict_row_factory
         self._conn.execute("PRAGMA journal_mode=WAL;")
         self._conn.execute("PRAGMA synchronous=FULL;")
         self._conn.executescript(_SCHEMA)

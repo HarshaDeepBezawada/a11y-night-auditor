@@ -78,6 +78,13 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Run one cycle or an unattended multi-hour night shift."""
     args = _build_parser().parse_args(argv)
+    if not args.target.exists() or not args.target.is_dir():
+        print(f"Error: target directory not found: {args.target}")
+        return 1
+    if args.max_attempts < 1:
+        print("Error: --max-attempts must be at least 1.")
+        return 1
+
     run_id = datetime.now(timezone.utc).strftime("run-%Y%m%dT%H%M%SZ")
     log_path = args.run_log or Path("runs") / f"{run_id}.jsonl"
     logger = RunLogger(log_path, run_id)
@@ -85,7 +92,13 @@ def main(argv: list[str] | None = None) -> int:
     sonar_cfg = SonarConfig.from_env()
     sonar_client = SonarQubeClient(sonar_cfg) if sonar_cfg else None
 
-    with StateStore(args.db) as state:
+    try:
+        state_store = StateStore(args.db)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return 1
+
+    with state_store as state:
         crew = NightAuditorCrew(
             target_dir=args.target.resolve(),
             state=state,
