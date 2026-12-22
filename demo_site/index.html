@@ -1,21 +1,25 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
+  <title>NightShift Portal</title>
 </head>
 <body>
   <header>
     <h1>Welcome to NightShift Portal</h1>
-    <a href="/help"></a>
+    <a href="/help" aria-label="Help documentation">Help</a>
   </header>
 
-  <section>
-    <h4>Account Sign In</h4>
-    <form>
-      <input type="email" placeholder="Work email" tabindex="3">
-      <button type="submit"></button>
-    </form>
-    <img src="banner.png">
-  </section>
+  <main>
+    <section>
+      <h2>Account Sign In</h2>
+      <form>
+        <label for="work-email">Work email</label>
+        <input id="work-email" type="email" placeholder="Work email">
+        <button type="submit">Sign in</button>
+      </form>
+      <img src="banner.png" alt="NightShift Portal banner">
+    </section>
+  </main>
 </body>
 </html>

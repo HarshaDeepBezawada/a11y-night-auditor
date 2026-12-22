@@ -11,8 +11,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-omega = ["omega-client>=0.1.0"]
-dev = ["pytest>=8.0", "pytest-cov>=5.0"]
+omega = ["omega-client==1.9.0"]
 
 [project.scripts]
 a11y-night-auditor = "a11y_night_auditor.cli:main"

@@ -1,1 +1,2 @@
-# Runtime uses Python stdlib only (no third-party packages required).
+# Runtime uses Python stdlib only. Optional live Omega client (pinned):
+omega-client==1.9.0
